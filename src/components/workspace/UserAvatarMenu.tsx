@@ -4,7 +4,7 @@ import { useWorkspace } from "./WorkspaceContext";
 import { ThemeSegmentedToggle } from "../theme-segmented-toggle";
 
 export const UserAvatarMenu: React.FC = () => {
-  const { currentUser, setActiveTab, onNavigateToLanding, onSignOut } = useWorkspace();
+  const { currentUser, setActiveTab, onNavigateToLanding, onSignOut, requestConfirmation } = useWorkspace();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -109,9 +109,14 @@ export const UserAvatarMenu: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 setOpen(false);
-                onNavigateToLanding();
+                const ok = await requestConfirmation({
+                  title: "Return to Home Page?",
+                  message: "You are about to leave the campus workspace and return to the Sovra landing page.",
+                  confirmLabel: "Go to Home Page",
+                });
+                if (ok) onNavigateToLanding();
               }}
               className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 text-left text-[var(--ink)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
             >
@@ -122,9 +127,15 @@ export const UserAvatarMenu: React.FC = () => {
             {onSignOut && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setOpen(false);
-                  onSignOut();
+                  const ok = await requestConfirmation({
+                    title: "Sign out of Sovra?",
+                    message: "You will be signed out of your current campus session on this device.",
+                    confirmLabel: "Sign Out",
+                    variant: "danger",
+                  });
+                  if (ok) onSignOut();
                 }}
                 className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 text-left text-red-600 dark:text-red-400 hover:bg-[var(--surface)] transition-colors cursor-pointer"
               >

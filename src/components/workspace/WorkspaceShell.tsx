@@ -18,9 +18,18 @@ import { SettingsView } from "./SettingsView";
 import { DocumentReaderDrawer } from "./DocumentReaderDrawer";
 import { PublishDocumentModal } from "./PublishDocumentModal";
 import { WorkspaceSkeletons } from "./WorkspaceSkeletons";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 export const WorkspaceShell: React.FC = () => {
-  const { activeTab, setActiveTab, isSchoolSwitching, isLoading, errorMessage } = useWorkspace();
+  const {
+    activeTab,
+    setActiveTab,
+    isSchoolSwitching,
+    isLoading,
+    errorMessage,
+    confirmDialogState,
+    resolveConfirmation,
+  } = useWorkspace();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
@@ -137,6 +146,18 @@ export const WorkspaceShell: React.FC = () => {
 
       {/* Publish Document Modal */}
       <PublishDocumentModal />
+
+      {/* Global Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(confirmDialogState?.open)}
+        title={confirmDialogState?.title || ""}
+        message={confirmDialogState?.message || ""}
+        confirmLabel={confirmDialogState?.confirmLabel}
+        cancelLabel={confirmDialogState?.cancelLabel}
+        variant={confirmDialogState?.variant}
+        onConfirm={() => resolveConfirmation(true)}
+        onCancel={() => resolveConfirmation(false)}
+      />
 
       {/* Mobile & Tablet Sticky Bottom Navigation Bar */}
       <nav

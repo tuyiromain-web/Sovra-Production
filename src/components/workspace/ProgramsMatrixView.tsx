@@ -14,6 +14,7 @@ export const ProgramsMatrixView: React.FC = () => {
     addCourse,
     setActiveTab,
     setSearchQuery,
+    requestConfirmation,
   } = useWorkspace();
 
   const canManageCourses =
@@ -35,6 +36,13 @@ export const ProgramsMatrixView: React.FC = () => {
       setErrorMsg("Course code and course name are required.");
       return;
     }
+
+    const ok = await requestConfirmation({
+      title: "Create New Course?",
+      message: `Add "${code.trim().toUpperCase()} — ${name.trim()}" (${academicYear}) to ${activeSchool.name}?`,
+      confirmLabel: "Create Course",
+    });
+    if (!ok) return;
 
     setSubmitting(true);
     try {

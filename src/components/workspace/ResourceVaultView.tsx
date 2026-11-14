@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { useWorkspace } from "./WorkspaceContext";
 
 export const ResourceVaultView: React.FC = () => {
-  const { vaultResources, activeSchool, recordDownload, setIsPublishModalOpen } = useWorkspace();
+  const { vaultResources, activeSchool, recordDownload, setIsPublishModalOpen, requestConfirmation } = useWorkspace();
   const [selectedFileType, setSelectedFileType] = useState<string>("All");
   const [downloadedId, setDownloadedId] = useState<string | null>(null);
 
@@ -24,6 +24,16 @@ export const ResourceVaultView: React.FC = () => {
   );
 
   const handleDownload = async (item: typeof vaultResources[number]) => {
+    const isLink = item.file_type === "link";
+    const ok = await requestConfirmation({
+      title: isLink ? "Open External Resource Link?" : "Download Study Resource?",
+      message: isLink
+        ? `Open "${item.title}" in a new browser tab?`
+        : `Download "${item.title}" (${item.file_size})?`,
+      confirmLabel: isLink ? "Open Link" : "Download",
+    });
+    if (!ok) return;
+
     await recordDownload(item);
     setDownloadedId(item.id);
     setTimeout(() => setDownloadedId(null), 2000);

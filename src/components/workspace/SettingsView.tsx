@@ -13,6 +13,7 @@ export const SettingsView: React.FC = () => {
     switchSchool,
     updateCurrentUserProfile,
     onSignOut,
+    requestConfirmation,
   } = useWorkspace();
 
   const [name, setName] = useState(currentUser?.name || "");
@@ -58,6 +59,13 @@ export const SettingsView: React.FC = () => {
       return;
     }
 
+    const ok = await requestConfirmation({
+      title: "Save Profile Changes?",
+      message: `Update your campus profile details for ${activeSchool.name}?`,
+      confirmLabel: "Save Changes",
+    });
+    if (!ok) return;
+
     setSavingProfile(true);
     try {
       await updateCurrentUserProfile({
@@ -73,8 +81,17 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const handleToggleEmailNotifications = () => {
+  const handleToggleEmailNotifications = async () => {
     const next = !emailNotifications;
+    const ok = await requestConfirmation({
+      title: next ? "Enable Course Updates?" : "Disable Course Updates?",
+      message: next
+        ? "Receive notifications when new syllabi or lecture notes are verified."
+        : "Pause notifications for newly verified course materials.",
+      confirmLabel: next ? "Enable" : "Disable",
+    });
+    if (!ok) return;
+
     setEmailNotifications(next);
     try {
       localStorage.setItem("sovra-notify-email", String(next));
@@ -83,8 +100,17 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const handleToggleCompactTables = () => {
+  const handleToggleCompactTables = async () => {
     const next = !compactTables;
+    const ok = await requestConfirmation({
+      title: next ? "Switch to Compact Rows?" : "Switch to Standard Rows?",
+      message: next
+        ? "Use tighter row spacing when browsing course and document tables."
+        : "Restore standard row spacing across course and document tables.",
+      confirmLabel: next ? "Use Compact" : "Use Standard",
+    });
+    if (!ok) return;
+
     setCompactTables(next);
     try {
       localStorage.setItem("sovra-compact-tables", String(next));
@@ -95,6 +121,13 @@ export const SettingsView: React.FC = () => {
 
   const handlePasswordReset = async () => {
     if (!currentUser?.email) return;
+    const ok = await requestConfirmation({
+      title: "Send Password Reset Email?",
+      message: `Send a password recovery link to ${currentUser.email}?`,
+      confirmLabel: "Send Reset Link",
+    });
+    if (!ok) return;
+
     setResetLoading(true);
     setResetStatus(null);
     try {
@@ -255,7 +288,16 @@ export const SettingsView: React.FC = () => {
             <select
               id="settings-school"
               value={activeSchool.id}
-              onChange={(e) => switchSchool(e.target.value)}
+              onChange={async (e) => {
+                const nextId = e.target.value;
+                const target = availableSchools.find((s) => s.id === nextId);
+                const ok = await requestConfirmation({
+                  title: "Switch Campus Workspace?",
+                  message: `Switch your active workspace view to ${target?.name || "the selected university"}?`,
+                  confirmLabel: "Switch Campus",
+                });
+                if (ok) switchSchool(nextId);
+              }}
               className="w-full sm:max-w-sm min-h-[44px] sm:min-h-[38px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] px-3 py-2 outline-none focus:border-[var(--accent)]"
             >
               {availableSchools.map((s) => (
@@ -350,7 +392,15 @@ export const SettingsView: React.FC = () => {
           {onSignOut && (
             <button
               type="button"
-              onClick={onSignOut}
+              onClick={async () => {
+                const ok = await requestConfirmation({
+                  title: "Sign out of Sovra?",
+                  message: "You will be signed out of your current campus session on this device.",
+                  confirmLabel: "Sign Out",
+                  variant: "danger",
+                });
+                if (ok) onSignOut();
+              }}
               className="min-h-[44px] sm:min-h-[38px] border border-[var(--border)] bg-[var(--surface)] hover:border-red-600/60 px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 transition-colors cursor-pointer"
             >
               Sign Out

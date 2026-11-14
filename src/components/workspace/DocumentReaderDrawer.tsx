@@ -13,6 +13,7 @@ export const DocumentReaderDrawer: React.FC = () => {
     toggleDocumentApproval,
     recordDownload,
     currentUser,
+    requestConfirmation,
   } = useWorkspace();
   const drawerRef = useRef<HTMLDivElement>(null);
   const [updating, setUpdating] = useState(false);
@@ -35,11 +36,34 @@ export const DocumentReaderDrawer: React.FC = () => {
   if (!selectedDoc) return null;
 
   const handleToggleApproval = async (approved: boolean) => {
+    const ok = await requestConfirmation({
+      title: approved ? "Verify & Approve Document?" : "Mark Document Under Review?",
+      message: approved
+        ? `Approve "${selectedDoc.title}" so it becomes available in the Resource Vault?`
+        : `Move "${selectedDoc.title}" back to Under Review status?`,
+      confirmLabel: approved ? "Verify Resource" : "Mark Under Review",
+    });
+    if (!ok) return;
+
     setUpdating(true);
     try {
       await toggleDocumentApproval(selectedDoc.id, approved);
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    const isLink = selectedDoc.file_type === "link";
+    const ok = await requestConfirmation({
+      title: isLink ? "Open External Resource Link?" : "Download Course Material?",
+      message: isLink
+        ? `Open "${selectedDoc.title}" in a new browser tab?`
+        : `Download "${selectedDoc.title}" (${selectedDoc.file_size})?`,
+      confirmLabel: isLink ? "Open Link" : "Download",
+    });
+    if (ok) {
+      await recordDownload(selectedDoc);
     }
   };
 
@@ -180,7 +204,7 @@ export const DocumentReaderDrawer: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => recordDownload(selectedDoc)}
+            onClick={handleDownload}
             className="btn-accent px-5 py-2.5 text-xs font-semibold cursor-pointer text-center"
           >
             {selectedDoc.file_type === "link" ? "Open Resource Link" : "Download File"}

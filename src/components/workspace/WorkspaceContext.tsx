@@ -52,6 +52,14 @@ const FALLBACK_SCHOOL: SchoolWorkspace = {
   created_at: new Date().toISOString(),
 };
 
+export interface ConfirmOptions {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: "default" | "danger";
+}
+
 export interface WorkspaceContextValue {
   currentUser: UserProfile | null;
   activeSchool: SchoolWorkspace;
@@ -114,6 +122,10 @@ export interface WorkspaceContextValue {
   isLoading: boolean;
   isSchoolSwitching: boolean;
   errorMessage: string | null;
+
+  requestConfirmation: (options: ConfirmOptions) => Promise<boolean>;
+  confirmDialogState: (ConfirmOptions & { open: boolean }) | null;
+  resolveConfirmation: (confirmed: boolean) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -237,6 +249,27 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
 
   const [selectedDoc, setSelectedDoc] = useState<ResourceDocument | null>(null);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState<boolean>(false);
+
+  const [confirmDialogState, setConfirmDialogState] = useState<(ConfirmOptions & { open: boolean }) | null>(null);
+  const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
+
+  const resolveConfirmation = useCallback((confirmed: boolean) => {
+    const resolver = confirmResolverRef.current;
+    confirmResolverRef.current = null;
+    setConfirmDialogState(null);
+    resolver?.(confirmed);
+  }, []);
+
+  const requestConfirmation = useCallback((options: ConfirmOptions): Promise<boolean> => {
+    if (confirmResolverRef.current) {
+      confirmResolverRef.current(false);
+      confirmResolverRef.current = null;
+    }
+    return new Promise<boolean>((resolve) => {
+      confirmResolverRef.current = resolve;
+      setConfirmDialogState({ ...options, open: true });
+    });
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("All");
@@ -587,6 +620,9 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
         isLoading,
         isSchoolSwitching,
         errorMessage,
+        requestConfirmation,
+        confirmDialogState,
+        resolveConfirmation,
       }}
     >
       {children}

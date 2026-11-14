@@ -29,7 +29,34 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
     currentUser,
     onNavigateToLanding,
     onSignOut,
+    requestConfirmation,
   } = useWorkspace();
+
+  const handleConfirmHome = async () => {
+    const ok = await requestConfirmation({
+      title: "Return to Home Page?",
+      message: "You are about to leave the campus workspace and return to the Sovra landing page.",
+      confirmLabel: "Go to Home Page",
+    });
+    if (ok) {
+      onItemSelect?.();
+      onNavigateToLanding();
+    }
+  };
+
+  const handleConfirmSignOut = async () => {
+    if (!onSignOut) return;
+    const ok = await requestConfirmation({
+      title: "Sign out of Sovra?",
+      message: "You will be signed out of your current campus session on this device.",
+      confirmLabel: "Sign Out",
+      variant: "danger",
+    });
+    if (ok) {
+      onItemSelect?.();
+      onSignOut();
+    }
+  };
 
   const navItems: Array<{ id: WorkspaceTab; label: string; badgeCount?: number }> = [
     { id: "overview", label: "Overview" },
@@ -41,7 +68,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   ];
 
   return (
-    <aside className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-[var(--border)] bg-[var(--bg)] flex flex-col justify-between shrink-0 h-auto lg:h-screen lg:sticky lg:top-0">
+    <aside className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-[var(--border)] bg-[var(--bg)] flex flex-col justify-between shrink-0 max-h-[75vh] lg:max-h-screen lg:h-screen lg:sticky lg:top-0 overflow-y-auto overscroll-contain">
       <div className="p-4 sm:p-6 space-y-6">
         {/* Brand Typographic Wordmark + Sidebar Collapse Toggle */}
         {!embeddedMobile && (
@@ -119,16 +146,16 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            onClick={onNavigateToLanding}
-            className="w-full py-2 px-3 border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--ink)] text-[var(--ink)] text-xs font-semibold tracking-tight transition-colors cursor-pointer text-center"
+            onClick={handleConfirmHome}
+            className="w-full min-h-[40px] py-2 px-3 border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--ink)] text-[var(--ink)] text-xs font-semibold tracking-tight transition-colors cursor-pointer text-center"
           >
             &larr; Home Page
           </button>
           {onSignOut && (
             <button
               type="button"
-              onClick={onSignOut}
-              className="w-full py-2 px-3 border border-[var(--border)] bg-[var(--bg)] hover:border-red-600/50 text-[var(--ink-muted)] hover:text-red-600 dark:hover:text-red-400 text-xs font-semibold tracking-tight transition-colors cursor-pointer text-center"
+              onClick={handleConfirmSignOut}
+              className="w-full min-h-[40px] py-2 px-3 border border-[var(--border)] bg-[var(--bg)] hover:border-red-600/50 text-[var(--ink-muted)] hover:text-red-600 dark:hover:text-red-400 text-xs font-semibold tracking-tight transition-colors cursor-pointer text-center"
             >
               Sign Out
             </button>

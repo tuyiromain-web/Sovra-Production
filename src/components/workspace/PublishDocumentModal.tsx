@@ -14,6 +14,7 @@ export const PublishDocumentModal: React.FC = () => {
     activeSchool,
     courses,
     publishDocument,
+    requestConfirmation,
   } = useWorkspace();
 
   const [title, setTitle] = useState("");
@@ -80,6 +81,13 @@ export const PublishDocumentModal: React.FC = () => {
       setErrorMsg("Please enter a valid resource URL.");
       return;
     }
+
+    const ok = await requestConfirmation({
+      title: "Publish Academic Document?",
+      message: `Publish "${title.trim()}" for ${courseCode.trim().toUpperCase()} in ${activeSchool.name}?`,
+      confirmLabel: "Publish Document",
+    });
+    if (!ok) return;
 
     setSubmitting(true);
     try {
