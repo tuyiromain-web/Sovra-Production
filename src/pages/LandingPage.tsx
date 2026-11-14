@@ -157,8 +157,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </svg>
             </button>
 
-            <ThemeToggle />
-
             <button
               type="button"
               onClick={() => openAuth("login")}
@@ -887,8 +885,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <a href="#about" className="hover:text-[var(--ink)] transition-colors">About</a>
           </div>
 
-          <div>
-            &copy; {new Date().getFullYear()} Sovra Platform. All rights reserved.
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <span>&copy; {new Date().getFullYear()} Sovra Platform. All rights reserved.</span>
+            <ThemeToggle />
           </div>
         </div>
       </footer>
