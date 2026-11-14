@@ -26,13 +26,6 @@ export const OverviewView: React.FC = () => {
       {/* Overview Top Header */}
       <div className="border-b border-[var(--border)] pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] mb-1">
-            <span className="font-semibold text-[var(--accent)] uppercase tracking-wider">
-              University Hub
-            </span>
-            <span>&bull;</span>
-            <span className="font-sans text-[11px] tabular-nums">{activeSchool.code}</span>
-          </div>
           <h1 className="font-sans text-3xl sm:text-5xl font-bold text-[var(--ink)] tracking-[-0.03em]">
             {activeSchool.name}
           </h1>

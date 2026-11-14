@@ -28,6 +28,7 @@ import {
   fetchSchools,
   incrementResourceDownloadCount,
   setResourceApproval,
+  updateUserProfile,
   uploadStorageFile,
 } from "../../services/supabaseApi";
 import type { UserProfile } from "../../types";
@@ -62,6 +63,11 @@ export interface WorkspaceContextValue {
 
   onNavigateToLanding: () => void;
   onSignOut?: () => void;
+  updateCurrentUserProfile: (updates: {
+    name?: string;
+    academic_year?: string;
+    student_id?: string;
+  }) => Promise<void>;
 
   documents: ResourceDocument[];
   filteredDocuments: ResourceDocument[];
@@ -179,6 +185,41 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
   onNavigateToLanding,
   onSignOut,
 }) => {
+  const [userPatch, setUserPatch] = useState<Partial<UserProfile>>({});
+  useEffect(() => {
+    setUserPatch({});
+  }, [currentUser?.id]);
+
+  const effectiveUser = useMemo(() => {
+    if (!currentUser) return null;
+    return { ...currentUser, ...userPatch };
+  }, [currentUser, userPatch]);
+
+  const updateCurrentUserProfile: WorkspaceContextValue["updateCurrentUserProfile"] = async (
+    updates
+  ) => {
+    if (!effectiveUser) {
+      throw new Error("You must be signed in to update your profile.");
+    }
+    const updated = await updateUserProfile(effectiveUser.id, updates);
+    setUserPatch({
+      name: updated.name,
+      academicYear: updated.academic_year,
+      studentId: updated.student_id,
+    });
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.id === effectiveUser.id
+          ? {
+              ...m,
+              name: updated.name,
+              academic_year: updated.academic_year || m.academic_year,
+              student_id: updated.student_id,
+            }
+          : m
+      )
+    );
+  };
   const [availableSchools, setAvailableSchools] = useState<SchoolWorkspace[]>([FALLBACK_SCHOOL]);
   const [schoolsLoaded, setSchoolsLoaded] = useState<boolean>(false);
   const [activeSchoolId, setActiveSchoolId] = useState<string>(
@@ -515,7 +556,7 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
   return (
     <WorkspaceContext.Provider
       value={{
-        currentUser,
+        currentUser: effectiveUser,
         activeSchool,
         availableSchools,
         switchSchool,
@@ -523,6 +564,7 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
         setActiveTab,
         onNavigateToLanding,
         onSignOut,
+        updateCurrentUserProfile,
         documents,
         filteredDocuments,
         selectedDoc,

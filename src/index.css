@@ -14,6 +14,10 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--ink-muted);
 
   /* Legacy & Functional Aliases */
   --color-brand-blue: var(--accent);

@@ -4,22 +4,25 @@
  */
 
 import React, { useState } from "react";
+import { PanelLeftOpen } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
 import { WorkspaceTab } from "./workspaceTypes";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
-import { ThemeToggle } from "../ui/ThemeToggle";
+import { UserAvatarMenu } from "./UserAvatarMenu";
 import { OverviewView } from "./OverviewView";
 import { ProgramsMatrixView } from "./ProgramsMatrixView";
 import { FacultyDocsLedger } from "./FacultyDocsLedger";
 import { ResourceVaultView } from "./ResourceVaultView";
 import { StudentsRolesView } from "./StudentsRolesView";
+import { SettingsView } from "./SettingsView";
 import { DocumentReaderDrawer } from "./DocumentReaderDrawer";
 import { PublishDocumentModal } from "./PublishDocumentModal";
 import { WorkspaceSkeletons } from "./WorkspaceSkeletons";
 
 export const WorkspaceShell: React.FC = () => {
-  const { activeTab, setActiveTab, activeSchool, isSchoolSwitching, isLoading, errorMessage } = useWorkspace();
+  const { activeTab, setActiveTab, isSchoolSwitching, isLoading, errorMessage } = useWorkspace();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const mobileTabs: Array<{ id: WorkspaceTab; label: string }> = [
     { id: "overview", label: "Overview" },
@@ -27,6 +30,7 @@ export const WorkspaceShell: React.FC = () => {
     { id: "documents", label: "Docs" },
     { id: "vault", label: "Vault" },
     { id: "students", label: "Members" },
+    { id: "settings", label: "Settings" },
   ];
 
   const renderActiveView = () => {
@@ -44,6 +48,8 @@ export const WorkspaceShell: React.FC = () => {
         return <ResourceVaultView />;
       case "students":
         return <StudentsRolesView />;
+      case "settings":
+        return <SettingsView />;
       default:
         return <OverviewView />;
     }
@@ -54,16 +60,13 @@ export const WorkspaceShell: React.FC = () => {
       {/* Mobile Header Bar */}
       <div className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
         <div className="min-w-0">
-          <span className="font-sans text-xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+          <span className="font-sans text-lg font-bold tracking-[-0.03em] text-[var(--ink)]">
             SOVRA
-          </span>
-          <span className="block text-[10px] text-[var(--ink-muted)] truncate">
-            {activeSchool.name}
           </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <ThemeToggle />
+          <UserAvatarMenu />
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -86,34 +89,33 @@ export const WorkspaceShell: React.FC = () => {
         </div>
       )}
 
-      {/* Desktop Persistent Sidebar */}
-      <div className="hidden lg:block shrink-0">
-        <WorkspaceSidebar />
-      </div>
+      {/* Desktop Persistent Sidebar (Toggleable) */}
+      {sidebarOpen && (
+        <div className="hidden lg:block shrink-0">
+          <WorkspaceSidebar onToggleSidebar={() => setSidebarOpen(false)} />
+        </div>
+      )}
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 p-4 sm:p-8 lg:p-12 pb-24 lg:pb-12 overflow-y-auto">
-        <div className="max-w-6xl mx-auto space-y-8">
-          {/* Breadcrumb Header Bar */}
-          <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] border-b border-[var(--border)] pb-3">
-            <div className="flex items-center gap-2">
-              <span className="font-sans text-sm font-semibold text-[var(--ink)]">
-                {activeSchool.name}
-              </span>
-              <span>/</span>
-              <span className="capitalize text-[var(--ink)] font-medium">
-                {activeTab === "programs" ? "Courses" : activeTab === "students" ? "Members" : activeTab}
-              </span>
+      <main className="flex-1 min-w-0 p-4 sm:p-8 lg:p-10 pb-24 lg:pb-12 overflow-y-auto">
+        <div className="max-w-6xl mx-auto space-y-6">
+          {/* Desktop Top Utility Bar: Sidebar Show Toggle + User Avatar Dropdown */}
+          <div className="hidden lg:flex items-center justify-between gap-4">
+            <div>
+              {!sidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Show sidebar"
+                  className="inline-flex items-center gap-2 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--ink)] px-3 py-2 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
+                >
+                  <PanelLeftOpen className="w-4 h-4" />
+                  <span>Show Sidebar</span>
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="hidden sm:inline-block font-sans tabular-nums text-[10px] text-[var(--ink-muted)]">
-                {activeSchool.domain || activeSchool.slug}
-              </span>
-              <span className="border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)]">
-                Private Campus Space
-              </span>
-            </div>
+            <UserAvatarMenu />
           </div>
 
           {errorMessage && (
@@ -139,7 +141,7 @@ export const WorkspaceShell: React.FC = () => {
       {/* Mobile & Tablet Sticky Bottom Navigation Bar */}
       <nav
         aria-label="Quick workspace navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md grid grid-cols-6"
       >
         {mobileTabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -151,7 +153,7 @@ export const WorkspaceShell: React.FC = () => {
                 setActiveTab(tab.id);
                 setMobileMenuOpen(false);
               }}
-              className={`min-h-[48px] flex flex-col items-center justify-center px-1 py-2 text-[11px] font-medium transition-colors cursor-pointer border-t-2 ${
+              className={`min-h-[48px] flex flex-col items-center justify-center px-1 py-2 text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer border-t-2 ${
                 isActive
                   ? "border-[var(--accent)] text-[var(--accent)] font-semibold bg-[var(--surface)]"
                   : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"

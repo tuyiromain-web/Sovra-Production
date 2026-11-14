@@ -5,7 +5,7 @@
 
 import type { UserRole } from "../../types";
 
-export type WorkspaceTab = "overview" | "programs" | "documents" | "vault" | "students";
+export type WorkspaceTab = "overview" | "programs" | "documents" | "vault" | "students" | "settings";
 
 export type ResourceCategory =
   | "Notes"

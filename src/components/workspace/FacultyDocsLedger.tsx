@@ -35,9 +35,6 @@ export const FacultyDocsLedger: React.FC = () => {
       {/* Header */}
       <div className="border-b border-[var(--border)] pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-[10px] font-semibold tracking-wider uppercase text-[var(--accent)] block mb-1">
-            Academic Library &bull; {activeSchool.code}
-          </span>
           <h1 className="font-sans text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-[-0.03em]">
             Faculty Documentation & Syllabi
           </h1>

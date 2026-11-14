@@ -4,23 +4,24 @@
  */
 
 import React from "react";
+import { PanelLeftClose } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
 import { WorkspaceTab } from "./workspaceTypes";
-import { ThemeToggle } from "../ui/ThemeToggle";
 
 interface WorkspaceSidebarProps {
   embeddedMobile?: boolean;
   onItemSelect?: () => void;
+  onToggleSidebar?: () => void;
 }
 
 export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   embeddedMobile = false,
   onItemSelect,
+  onToggleSidebar,
 }) => {
   const {
     activeTab,
     setActiveTab,
-    activeSchool,
     courses,
     documents,
     vaultResources,
@@ -36,12 +37,13 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
     { id: "documents", label: "Faculty Documentation", badgeCount: documents.length },
     { id: "vault", label: "Resource Vault", badgeCount: vaultResources.length },
     { id: "students", label: "Members & Roles", badgeCount: members.length },
+    { id: "settings", label: "Settings" },
   ];
 
   return (
     <aside className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-[var(--border)] bg-[var(--bg)] flex flex-col justify-between shrink-0 h-auto lg:h-screen lg:sticky lg:top-0">
       <div className="p-4 sm:p-6 space-y-6">
-        {/* Brand Typographic Wordmark (Plus Jakarta Sans Only) */}
+        {/* Brand Typographic Wordmark + Sidebar Collapse Toggle */}
         {!embeddedMobile && (
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
             <button
@@ -50,31 +52,24 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               aria-label="Return to Sovra home"
               className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              <span className="font-sans font-bold text-2xl tracking-[-0.03em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+              <span className="font-sans font-bold text-lg tracking-[-0.03em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
                 SOVRA
-              </span>
-              <span className="block text-[10px] font-sans text-[var(--ink-muted)] tracking-wider uppercase">
-                Campus Hub
               </span>
             </button>
 
-            <ThemeToggle />
+            {onToggleSidebar && (
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                aria-label="Hide sidebar"
+                title="Hide sidebar"
+                className="w-9 h-9 flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
           </div>
         )}
-
-        {/* University Switcher */}
-        <div className="border-b border-[var(--border)] pb-4 space-y-1">
-          <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-muted)]">
-            Active University
-          </div>
-          <div className="font-sans text-base font-bold text-[var(--ink)] tracking-tight truncate">
-            {activeSchool.name}
-          </div>
-          <div className="text-[11px] text-[var(--ink-muted)] flex items-center justify-between">
-            <span className="truncate">{activeSchool.domain || activeSchool.slug}</span>
-            <span className="tabular-nums font-semibold">{activeSchool.code}</span>
-          </div>
-        </div>
 
         {/* Navigation List */}
         <nav aria-label="Campus Workspace Navigation" className="space-y-1">
