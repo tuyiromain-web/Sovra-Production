@@ -30,17 +30,55 @@ export const PublishDocumentModal: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const hasInitializedCourse = useRef(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!isPublishModalOpen) return;
+
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    titleInputRef.current?.focus();
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsPublishModalOpen(false);
+        return;
+      }
+
+      if (e.key === "Tab" && modalRef.current) {
+        if (document.activeElement?.closest('[role="alertdialog"]')) return;
+
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !modalRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !modalRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
-    if (isPublishModalOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-    return () => document.removeEventListener("keydown", handleKeyDown);
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
   }, [isPublishModalOpen, setIsPublishModalOpen]);
 
   useEffect(() => {
@@ -122,7 +160,10 @@ export const PublishDocumentModal: React.FC = () => {
       aria-labelledby="publish-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl border border-[var(--border)] bg-[var(--bg)] p-6 sm:p-10 shadow-2xl my-8">
+      <div
+        ref={modalRef}
+        className="relative w-full max-w-2xl border border-[var(--border)] bg-[var(--bg)] p-6 sm:p-10 shadow-2xl my-8"
+      >
         {/* Modal Header */}
         <div className="flex items-start justify-between border-b border-[var(--border)] pb-4 mb-6">
           <div>
@@ -162,6 +203,7 @@ export const PublishDocumentModal: React.FC = () => {
               Document Title
             </label>
             <input
+              ref={titleInputRef}
               id="doc-title"
               type="text"
               required

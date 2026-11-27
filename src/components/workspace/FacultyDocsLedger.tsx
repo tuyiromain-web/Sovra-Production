@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useWorkspace } from "./WorkspaceContext";
 import { WorkspaceEmptyState } from "./WorkspaceEmptyState";
 
@@ -23,6 +23,44 @@ export const FacultyDocsLedger: React.FC = () => {
 
   const categories = ["All", "Syllabus", "Notes", "Past Paper", "Reference Book", "Lab Report"];
   const statuses = ["All", "Verified", "Under Review"];
+
+  const [compactTables, setCompactTables] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sovra-compact-tables") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const handleCustomChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      if (typeof detail === "boolean") {
+        setCompactTables(detail);
+      } else {
+        try {
+          setCompactTables(localStorage.getItem("sovra-compact-tables") === "true");
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "sovra-compact-tables") {
+        setCompactTables(e.newValue === "true");
+      }
+    };
+    window.addEventListener("sovra-compact-tables-changed", handleCustomChange);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("sovra-compact-tables-changed", handleCustomChange);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  const cardPadding = compactTables ? "p-3 space-y-2" : "p-4 space-y-3";
+  const thPadding = compactTables ? "py-2 px-3" : "py-3 px-4";
+  const tdPadding = compactTables ? "py-2 px-3" : "py-3.5 px-4";
 
   const handleResetFilters = () => {
     setSearchQuery("");
@@ -123,7 +161,7 @@ export const FacultyDocsLedger: React.FC = () => {
               <div
                 key={doc.id}
                 onClick={() => setSelectedDoc(doc)}
-                className="border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3 cursor-pointer hover:border-[var(--accent)] transition-colors"
+                className={`border border-[var(--border)] bg-[var(--bg)] ${cardPadding} cursor-pointer hover:border-[var(--accent)] transition-colors`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold tabular-nums text-[var(--ink)]">
@@ -176,15 +214,15 @@ export const FacultyDocsLedger: React.FC = () => {
             <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] font-semibold">
-                <th className="py-3 px-4">Course Code</th>
-                <th className="py-3 px-4">Title</th>
-                <th className="py-3 px-4">Course Name</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Year</th>
-                <th className="py-3 px-4">Uploaded By</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Published</th>
-                <th className="py-3 px-4 text-right">Action</th>
+                <th className={thPadding}>Course Code</th>
+                <th className={thPadding}>Title</th>
+                <th className={thPadding}>Course Name</th>
+                <th className={thPadding}>Category</th>
+                <th className={thPadding}>Year</th>
+                <th className={thPadding}>Uploaded By</th>
+                <th className={thPadding}>Status</th>
+                <th className={thPadding}>Published</th>
+                <th className={`${thPadding} text-right`}>Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -194,27 +232,27 @@ export const FacultyDocsLedger: React.FC = () => {
                   onClick={() => setSelectedDoc(doc)}
                   className="hover:bg-[var(--surface)] transition-colors cursor-pointer group"
                 >
-                  <td className="py-3.5 px-4 font-semibold text-[var(--ink)] tabular-nums whitespace-nowrap">
+                  <td className={`${tdPadding} font-semibold text-[var(--ink)] tabular-nums whitespace-nowrap`}>
                     {doc.course_code}
                   </td>
-                  <td className="py-3.5 px-4 font-medium text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                  <td className={`${tdPadding} font-medium text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors`}>
                     {doc.title}
                   </td>
-                  <td className="py-3.5 px-4 text-[var(--ink-muted)]">
+                  <td className={`${tdPadding} text-[var(--ink-muted)]`}>
                     {doc.course_name}
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className={tdPadding}>
                     <span className="border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink)] whitespace-nowrap">
                       {doc.category}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
+                  <td className={`${tdPadding} tabular-nums text-[var(--ink-muted)] whitespace-nowrap`}>
                     {doc.academic_year}
                   </td>
-                  <td className="py-3.5 px-4 text-[var(--ink)]">
+                  <td className={`${tdPadding} text-[var(--ink)]`}>
                     {doc.uploaded_by}
                   </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
+                  <td className={`${tdPadding} whitespace-nowrap`}>
                     <span
                       className={`inline-block px-2 py-0.5 text-[11px] font-semibold border ${
                         doc.approved
@@ -225,10 +263,10 @@ export const FacultyDocsLedger: React.FC = () => {
                       {doc.approved ? "Verified" : "Under Review"}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
+                  <td className={`${tdPadding} tabular-nums text-[var(--ink-muted)] whitespace-nowrap`}>
                     {new Date(doc.created_at).toLocaleDateString()}
                   </td>
-                  <td className="py-3.5 px-4 text-right">
+                  <td className={`${tdPadding} text-right`}>
                     <button
                       type="button"
                       onClick={(e) => {

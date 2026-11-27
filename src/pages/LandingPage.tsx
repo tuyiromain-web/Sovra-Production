@@ -3,10 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import TenantIsolationDiagram from "../components/diagrams/TenantIsolationDiagram";
 import AcademicDocPipelineDiagram from "../components/diagrams/AcademicDocPipelineDiagram";
+import { fetchSchools, type SchoolRow } from "../services/supabaseApi";
+
+type DirectorySchool = Pick<SchoolRow, "id" | "name" | "code" | "domain">;
+
+const FALLBACK_SCHOOLS: DirectorySchool[] = [
+  {
+    id: "00000000-0000-0000-0000-000000000001",
+    name: "INES-Ruhengeri Applied Sciences",
+    code: "INES",
+    domain: "ines.ac.rw",
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000002",
+    name: "Kigali College of Science",
+    code: "KCS",
+    domain: "kcs.ac.rw",
+  },
+];
 
 export interface LandingPageProps {
   onNavigateToLogin: () => void;
@@ -27,7 +45,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   ]);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [schools, setSchools] = useState<DirectorySchool[]>(FALLBACK_SCHOOLS);
+  const [schoolsLoading, setSchoolsLoading] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasSearchOpenRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadSchools = async () => {
+      setSchoolsLoading(true);
+      try {
+        const rows = await fetchSchools();
+        if (!active) return;
+        if (rows && rows.length > 0) {
+          setSchools(
+            rows.map((row) => ({
+              id: row.id,
+              name: row.name,
+              code: row.code,
+              domain: row.domain,
+            }))
+          );
+        } else {
+          setSchools(FALLBACK_SCHOOLS);
+        }
+      } catch {
+        if (active) setSchools(FALLBACK_SCHOOLS);
+      } finally {
+        if (active) setSchoolsLoading(false);
+      }
+    };
+    loadSchools();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -39,12 +92,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }, [mobileNavOpen]);
 
   useEffect(() => {
-    if (!showSearchModal) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowSearchModal(false);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    if (showSearchModal) {
+      wasSearchOpenRef.current = true;
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setShowSearchModal(false);
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => window.removeEventListener("keydown", handleKeyDown);
+    } else if (wasSearchOpenRef.current) {
+      wasSearchOpenRef.current = false;
+      searchTriggerRef.current?.focus();
+    }
   }, [showSearchModal]);
 
   const openAuth = (mode: "login" | "signup") => {
@@ -109,15 +167,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     },
   ];
 
-  const searchableSchools = [
-    { id: "tenant-ines", label: "INES-Ruhengeri Applied Sciences (ines.ac.rw)" },
-    { id: "tenant-kcs", label: "Kigali College of Science (kcs.ac.rw)" },
-  ].filter((item) => item.label.toLowerCase().includes(searchQuery.trim().toLowerCase()));
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const searchableSchools = schools.filter((item) => {
+    if (!normalizedQuery) return true;
+    return (
+      item.name.toLowerCase().includes(normalizedQuery) ||
+      item.code.toLowerCase().includes(normalizedQuery) ||
+      (item.domain ?? "").toLowerCase().includes(normalizedQuery)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] font-sans antialiased transition-colors duration-150 selection:bg-[var(--accent)] selection:text-white">
       {/* 1. Header: Minimal Rectangular Academic Navigation */}
-      <header className="sticky top-0 z-40 w-full border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 w-full border-b border-[var(--border)] bg-[var(--bg)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <a href="#" className="flex items-center gap-2 group">
@@ -147,6 +210,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="flex items-center gap-2 sm:gap-3">
             <button
+              ref={searchTriggerRef}
               type="button"
               onClick={() => setShowSearchModal(true)}
               aria-label="Search campus directory"
@@ -297,7 +361,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-[var(--ink)]">For Lecturers</span>
                   <p className="text-xs text-[var(--ink-muted)] leading-normal">
-                    Update reading lists once, manage roll call, and notify your cohorts instantly.
+                    Publish faculty documentation, organize course matrices, and curate verified resource vaults.
                   </p>
                 </div>
                 <div className="space-y-1">
@@ -319,10 +383,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     loading="eager"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
-
                   <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white">
-                    <span className="border border-white/25 bg-black/75 px-3 py-1 font-medium">
+                    <span className="border border-white/25 bg-black/85 px-3 py-1 font-medium">
                       INES Applied Sciences &bull; Cohort 2026
                     </span>
                     <span className="bg-[var(--accent)] text-white font-semibold px-2.5 py-1 text-[11px]">
@@ -402,57 +464,57 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="p-6 sm:p-8 border border-[var(--border)] bg-[var(--surface)] space-y-4 hover:border-[var(--accent)] transition-colors">
               <span className="font-sans text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight block">
-                01 / Verified Course Syllabi &amp; Schedules
+                01 / Courses &amp; Faculty Documentation
               </span>
               <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-                Clear course outlines, lecture schedules, credit requirements, and official office hours maintained by your professors. Always know what is expected each week.
+                Structured course matrices, academic year tracks (Year 1&ndash;Year 5), credit definitions, and faculty-authored documentation maintained inside your institutional ledger.
               </p>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-3 border-t border-[var(--border)]">
-                <li>&bull; Instant access to learning objectives and grading criteria</li>
-                <li>&bull; Automatically updated weekly lecture topics and reading lists</li>
-                <li>&bull; Linked prerequisite requirements for graduation tracking</li>
+                <li>&bull; Standardized course codes, credits, and curriculum outlines</li>
+                <li>&bull; Centralized faculty documentation ledger with reader drawer</li>
+                <li>&bull; Direct publishing workflows for verified teaching staff</li>
               </ul>
             </div>
 
             <div className="p-6 sm:p-8 border border-[var(--border)] bg-[var(--surface)] space-y-4 hover:border-[var(--accent)] transition-colors">
               <span className="font-sans text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight block">
-                02 / Shared Department Resource Library
+                02 / Shared Resource Vault
               </span>
               <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-                Official lecture slides, required textbook chapters, sample lab exercises, and past exam guides organized by semester and course code.
+                Official lecture slides, past examination papers, reference books, lab reports, and syllabi organized by academic year and course code.
               </p>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-3 border-t border-[var(--border)]">
-                <li>&bull; Searchable documents across departments and faculties</li>
-                <li>&bull; Verified lecture notes approved directly by teaching staff</li>
-                <li>&bull; Downloadable files for uninterrupted offline study</li>
+                <li>&bull; Filterable by category, course code, and academic year</li>
+                <li>&bull; Faculty approval controls for verified study materials</li>
+                <li>&bull; Direct file downloads for uninterrupted offline study</li>
               </ul>
             </div>
 
             <div className="p-6 sm:p-8 border border-[var(--border)] bg-[var(--surface)] space-y-4 hover:border-[var(--accent)] transition-colors">
               <span className="font-sans text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight block">
-                03 / Cohort Discussions &amp; Live Roll Call
+                03 / Members &amp; Role Governance
               </span>
               <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-                Fast roll call during lectures with simple time-limited codes, combined with course discussion boards where classmates and teaching assistants answer questions.
+                Clear institutional directories separating Admins, Lecturers, Class Representatives, and Students within your university&apos;s isolated tenant.
               </p>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-3 border-t border-[var(--border)]">
-                <li>&bull; Quick attendance verification on your phone or laptop</li>
-                <li>&bull; Classmate study groups organized by academic year</li>
-                <li>&bull; Direct announcements from class representatives and professors</li>
+                <li>&bull; Role-based permissions enforced at the database level</li>
+                <li>&bull; Verified campus member roster by academic year</li>
+                <li>&bull; Dedicated tenant switcher for multi-campus administration</li>
               </ul>
             </div>
 
             <div className="p-6 sm:p-8 border border-[var(--border)] bg-[var(--surface)] space-y-4 hover:border-[var(--accent)] transition-colors">
               <span className="font-sans text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight block">
-                04 / Instant Campus Updates &amp; Reading Lists
+                04 / Workspace Overview &amp; Settings
               </span>
               <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-                When a professor updates an assignment deadline or uploads new study materials, enrolled students receive clear notifications without relying on noisy chat groups.
+                A focused 6-tab academic workspace combining live institutional metrics in Overview with academic year filtering and profile preferences in Settings.
               </p>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-3 border-t border-[var(--border)]">
-                <li>&bull; Real-time notifications for schedule or venue changes</li>
-                <li>&bull; Track revised reading lists and supplementary lecture slides</li>
-                <li>&bull; Centralized academic calendar synced to semester dates</li>
+                <li>&bull; Live counts of courses, faculty docs, vault resources, and members</li>
+                <li>&bull; Consistent Year 1&ndash;Year 5 academic cohort filtering</li>
+                <li>&bull; Pure White and OLED Dark editorial reading modes</li>
               </ul>
             </div>
           </div>
@@ -633,8 +695,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 }}
                 className="relative w-full h-72 sm:h-96 bg-[var(--bg)] border border-[var(--border)] overflow-hidden cursor-crosshair select-none focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               >
-                <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#888_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
-
                 <div className="absolute top-[22%] left-[20%] -translate-x-1/2 -translate-y-1/2 pointer-events-none border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)]">
                   Dr. Jane Cooper (Dean)
                 </div>
@@ -647,7 +707,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div
                     key={note.id}
                     style={{ top: `${note.y}%`, left: `${note.x}%` }}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 z-10 border border-[var(--accent)] bg-[var(--bg)] text-[var(--ink)] text-xs font-semibold px-3 py-2 shadow-sm max-w-[220px]"
+                    className="absolute -translate-x-1/2 -translate-y-1/2 z-10 border border-[var(--accent)] bg-[var(--bg)] text-[var(--ink)] text-xs font-semibold px-3 py-2 max-w-[220px]"
                   >
                     <div className="text-[10px] uppercase tracking-wider text-[var(--accent)] mb-0.5">
                       {note.author}
@@ -694,10 +754,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="p-6 sm:p-8 border border-[var(--border)] bg-[var(--bg)] flex flex-col justify-between space-y-6 hover:border-[var(--accent)] transition-colors">
               <div className="space-y-4">
                 <div className="inline-block px-2.5 py-1 text-[11px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]">
-                  Coming Fall 2026
+                  Roadmap &bull; Next Release
                 </div>
                 <h3 className="font-sans font-bold text-xl sm:text-2xl text-[var(--ink)] tracking-tight">
-                  AI Study &amp; Citation Companion
+                  Sovra AI Study &amp; Citation Copilot
                 </h3>
                 <p className="text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed">
                   Context-aware study guides, citation formatting (APA, IEEE, Harvard), and syllabus review assistants grounded strictly in your lecturer&apos;s verified materials.
@@ -705,7 +765,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-4 border-t border-[var(--border)]">
                 <li>&bull; Practice quizzes generated from lecture notes</li>
-                <li>&bull; Automatic citation checking for thesis drafts</li>
+                <li>&bull; Multilingual tutoring (English, Kinyarwanda, French)</li>
                 <li>&bull; Strict grounding to university course content</li>
               </ul>
             </div>
@@ -716,16 +776,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   In Development
                 </div>
                 <h3 className="font-sans font-bold text-xl sm:text-2xl text-[var(--ink)] tracking-tight">
-                  Cross-University Research Exchange
+                  Cohort Discussions, Attendance &amp; Grading
                 </h3>
                 <p className="text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed">
-                  A verified inter-institutional network allowing researchers and postgraduate candidates to discover open datasets and share peer-reviewed findings across accredited campuses.
+                  Integrated lecture roll call with time-limited check-in codes, moderated course discussion boards, assignment submissions, and real-time campus notifications.
                 </p>
               </div>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-4 border-t border-[var(--border)]">
-                <li>&bull; Inter-campus faculty collaboration spaces</li>
-                <li>&bull; Open access publication repository</li>
-                <li>&bull; Verified institutional peer reviews</li>
+                <li>&bull; Automated check-in registry for lecture sessions</li>
+                <li>&bull; Moderated cohort forum threads by course code</li>
+                <li>&bull; Assignment deadlines and instant update alerts</li>
               </ul>
             </div>
 
@@ -735,16 +795,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Design Phase
                 </div>
                 <h3 className="font-sans font-bold text-xl sm:text-2xl text-[var(--ink)] tracking-tight">
-                  Automated Exam &amp; Curriculum Planner
+                  Academic Export &amp; Research Exchange
                 </h3>
                 <p className="text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed">
-                  Intelligent course scheduling, conflict-free exam timetabling, and accredited credit tracking across academic semesters to ensure smooth graduation.
+                  One-click institutional PDF compendiums paired with a verified inter-university research exchange for sharing accredited datasets and peer-reviewed findings.
                 </p>
               </div>
               <ul className="text-xs text-[var(--ink-muted)] space-y-2 pt-4 border-t border-[var(--border)]">
-                <li>&bull; Conflict-free examination room scheduling</li>
-                <li>&bull; Automatic credit audit toward graduation</li>
-                <li>&bull; Department workload balancing tools</li>
+                <li>&bull; Standardized institutional PDF syllabus exports</li>
+                <li>&bull; Inter-campus faculty collaboration spaces</li>
+                <li>&bull; Verified institutional peer reviews</li>
               </ul>
             </div>
           </div>
@@ -788,7 +848,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="flex items-start gap-3">
                     <span className="font-bold text-[var(--ink)] tabular-nums">02.</span>
                     <span>
-                      <strong>Strict Privacy:</strong> Student grades, attendance records, and faculty feedback remain completely private to your school community.
+                      <strong>Strict Privacy:</strong> Course records, faculty documentation, and institutional member rosters remain completely private to your school community.
                     </span>
                   </div>
                   <div className="flex items-start gap-3">
@@ -894,10 +954,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* Modal: Rectangular Search Campus Directory */}
       {showSearchModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-24 bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-xl space-y-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="search-directory-title"
+          onClick={() => setShowSearchModal(false)}
+          className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-24 bg-black/60 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4"
+          >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-              <span className="font-sans font-bold text-base text-[var(--ink)]">
+              <span id="search-directory-title" className="font-sans font-bold text-base text-[var(--ink)]">
                 Search Campus Directory
               </span>
               <button
@@ -912,31 +981,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <input
               type="text"
               autoFocus
-              placeholder="Search by school, faculty, program, or course code..."
+              placeholder="Search by university name, code (e.g. INES), or domain..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full min-h-[44px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] px-3.5 py-2.5 outline-none focus:border-[var(--accent)] text-xs"
             />
             <div className="text-xs text-[var(--ink-muted)] space-y-2 pt-1">
-              <span className="font-semibold text-[var(--ink)] block">Partner Universities:</span>
-              {searchableSchools.map((school) => (
-                <button
-                  key={school.id}
-                  type="button"
-                  onClick={() => {
-                    setShowSearchModal(false);
-                    if (onEnterWorkspace) onEnterWorkspace(school.id);
-                    else openAuth("login");
-                  }}
-                  className="w-full min-h-[44px] text-left p-3 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] cursor-pointer flex items-center justify-between transition-colors text-xs text-[var(--ink)]"
-                >
-                  <span>{school.label}</span>
-                  <span className="text-[var(--accent)] font-semibold">Enter &rarr;</span>
-                </button>
-              ))}
+              <span className="font-semibold text-[var(--ink)] block">
+                Partner Universities {schoolsLoading ? "(Loading...)" : ""}
+              </span>
+              <div className="max-h-64 overflow-y-auto space-y-2">
+                {searchableSchools.map((school) => (
+                  <button
+                    key={school.id}
+                    type="button"
+                    onClick={() => {
+                      setShowSearchModal(false);
+                      if (onEnterWorkspace) onEnterWorkspace(school.id);
+                      else openAuth("login");
+                    }}
+                    className="w-full min-h-[44px] text-left p-3 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] cursor-pointer flex items-center justify-between gap-3 transition-colors text-xs text-[var(--ink)]"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--ink)] truncate">{school.name}</div>
+                      <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                        {school.code}
+                        {school.domain ? ` • ${school.domain}` : ""}
+                      </div>
+                    </div>
+                    <span className="text-[var(--accent)] font-semibold shrink-0">Enter &rarr;</span>
+                  </button>
+                ))}
+              </div>
               {searchableSchools.length === 0 && (
                 <div className="border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--ink-muted)]">
-                  No matching university found. Try &ldquo;INES&rdquo; or &ldquo;Kigali&rdquo;.
+                  No matching university found. Try &ldquo;INES&rdquo;, &ldquo;ines.ac.rw&rdquo;, or &ldquo;Kigali&rdquo;.
                 </div>
               )}
             </div>

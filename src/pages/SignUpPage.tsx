@@ -44,9 +44,10 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   onNavigateToLogin,
   onNavigateToLanding,
 }) => {
+  const urlSchoolId = new URLSearchParams(window.location.search).get("school");
   const [mode, setMode] = useState<SignUpMode>("join");
   const [schools, setSchools] = useState<SchoolRow[]>(FALLBACK_SCHOOLS);
-  const [selectedSchoolId, setSelectedSchoolId] = useState<string>(DEFAULT_SCHOOL_ID);
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string>(urlSchoolId || DEFAULT_SCHOOL_ID);
 
   // Shared user fields (matching public.profiles)
   const [fullName, setFullName] = useState("");
@@ -75,13 +76,17 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
     fetchSchools().then((rows) => {
       if (active && rows.length > 0) {
         setSchools(rows);
-        setSelectedSchoolId(rows[0].id);
+        if (urlSchoolId && rows.some((r) => r.id === urlSchoolId)) {
+          setSelectedSchoolId(urlSchoolId);
+        } else {
+          setSelectedSchoolId(rows[0].id);
+        }
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [urlSchoolId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,7 +129,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/login`,
+            emailRedirectTo: `${window.location.origin}/login${window.location.search}`,
             data: {
               name: cleanName,
               role: assignedRole,

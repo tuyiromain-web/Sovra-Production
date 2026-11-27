@@ -37,7 +37,7 @@ const PIPELINE_STAGES: PipelineStage[] = [
     samplePayload: [
       { label: "Course Title", value: "Applied Pharmacokinetics II (Semester 1)" },
       { label: "Course Instructor", value: "Dr. Emmanuel Mutangana (School of Pharmacy)" },
-      { label: "Course Identifier", value: "PHA-201 &bull; Clinical Science Track" },
+      { label: "Course Identifier", value: "PHA-201 • Clinical Science Track" },
       { label: "Document Format", value: "Course Syllabus & Reading List (PDF)" }
     ]
   },
@@ -58,7 +58,7 @@ const PIPELINE_STAGES: PipelineStage[] = [
       { label: "Semester Breakdown", value: "14 Lecture Sessions, 4 Laboratory Practicals" },
       { label: "Key Learning Milestones", value: "Drug Metabolism Models, Dosage Calculations" },
       { label: "Course Prerequisites", value: "General Biochemistry (PHA-102)" },
-      { label: "Class Schedule", value: "Mondays & Thursdays &bull; Science Hall 3" }
+      { label: "Class Schedule", value: "Mondays & Thursdays • Science Hall 3" }
     ]
   },
   {
@@ -76,7 +76,7 @@ const PIPELINE_STAGES: PipelineStage[] = [
     ],
     samplePayload: [
       { label: "Syllabus Status", value: "Approved by Department Board" },
-      { label: "Reviewing Dean", value: "Prof. Arthur Vance &bull; Academic Chair" },
+      { label: "Reviewing Dean", value: "Prof. Arthur Vance • Academic Chair" },
       { label: "Academic Year", value: "Academic Year 2026/2027" },
       { label: "Verified Library Path", value: "Pharmacy / Year 2 / PHA-201 / Syllabus.pdf" }
     ]

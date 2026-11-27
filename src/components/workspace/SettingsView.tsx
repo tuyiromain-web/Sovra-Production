@@ -3,7 +3,7 @@ import { useWorkspace } from "./WorkspaceContext";
 import { ThemeSegmentedToggle } from "../theme-segmented-toggle";
 import { supabase } from "../../supabaseClient";
 
-const ACADEMIC_YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "All Years"];
+const ACADEMIC_YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "All Years"];
 
 export const SettingsView: React.FC = () => {
   const {
@@ -114,6 +114,7 @@ export const SettingsView: React.FC = () => {
     setCompactTables(next);
     try {
       localStorage.setItem("sovra-compact-tables", String(next));
+      window.dispatchEvent(new CustomEvent("sovra-compact-tables-changed", { detail: next }));
     } catch {
       // Ignore storage errors
     }

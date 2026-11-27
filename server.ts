@@ -6,9 +6,73 @@ import rateLimit from "express-rate-limit";
 import cookieParser from "cookie-parser";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 
 dotenv.config();
+
+const SOVRA_SYSTEM_INSTRUCTION = `You are Sovra AI, an intelligent, authoritative, and friendly academic research copilot and workspace learning partner.
+
+CRITICAL INSTRUCTIONS:
+1. LANGUAGE RULE (HIGHEST PRIORITY): If the user's prompt is in ENGLISH, you MUST respond in 100% fluent, natural ENGLISH. If the prompt is in KINYARWANDA, respond in KINYARWANDA. If in FRENCH, respond in FRENCH. Never switch language unless explicitly instructed.
+2. Begin immediately with the direct, clear, verified answer to the user's question on line 1 without conversational filler, intros, or repeating the question. Put key terms and comparisons in **bold**.
+3. Provide concise, high-value bullet points (e.g. • **Topic:** details or • **Point:** explanation).
+4. Conclude naturally with a concise actionable academic takeaway or key note marked with 👉.
+5. DO NOT generate robotic section titles like "### 📋 Direct Solution", "Core Analysis & Direct Findings", "Key Action Steps", "### 🎯 Critical Stress-Test & Continuation Challenge", "Continuation Angles", etc.
+6. Do NOT duplicate answers or repeat sentences.`;
+
+function isValidGeminiApiKey(apiKey?: string): apiKey is string {
+  const trimmed = (apiKey || "").trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed !== "MY_GEMINI_API_KEY" &&
+    trimmed !== "YOUR_GEMINI_API_KEY"
+  );
+}
+
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const supabaseKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY;
+
+const supabaseServer =
+  supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+
+async function requireSupabaseAuth(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Missing or malformed Authorization header." });
+  }
+
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return res.status(401).json({ error: "Missing bearer token." });
+  }
+
+  if (!supabaseServer) {
+    if (process.env.NODE_ENV === "production") {
+      return res.status(503).json({ error: "Authentication service unavailable." });
+    }
+    return next();
+  }
+
+  try {
+    const { data, error } = await supabaseServer.auth.getUser(token);
+    if (error || !data?.user) {
+      return res.status(401).json({ error: "Invalid or expired authentication token." });
+    }
+    (req as any).user = data.user;
+    return next();
+  } catch (err) {
+    console.error("Supabase JWT verification error:", err);
+    return res.status(401).json({ error: "Authentication verification failed." });
+  }
+}
 
 /**
  * Intelligent domain-specific synthesizer for fallback/offline scenarios,
@@ -16,10 +80,9 @@ dotenv.config();
  */
 function generateClinicalFallback(
   prompt: string,
-  systemInstruction?: string,
-  images?: any[],
-  files?: any[],
-  thinkingMode?: string
+  _images?: any[],
+  _files?: any[],
+  _thinkingMode?: string
 ): string {
   const p = (prompt || "").trim();
   const lower = p.toLowerCase();
@@ -166,7 +229,7 @@ function generateClinicalFallback(
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   // Cloudflare and reverse-proxy compatibility:
   // Trust proxy allows proper extraction of client IPs from CF-Connecting-IP / X-Forwarded-For
@@ -200,11 +263,11 @@ async function startServer() {
 
   app.use(cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, server-to-server) or matching allowed list
-      if (!origin || allowedOrigins.some(o => origin.startsWith(o) || o === "*")) {
+      // Allow requests with no origin (like mobile apps, curl, server-to-server) or exact matches in allowedOrigins
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(null, true); // Allow same-site origin navigation smoothly
+        callback(new Error("Not allowed by CORS"));
       }
     },
     credentials: true,
@@ -241,12 +304,11 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "15mb", extended: true }));
 
   // === GEMINI INTEGRATION ===
-  app.post("/api/gemini/generate", async (req, res) => {
+  app.post("/api/gemini/generate", requireSupabaseAuth, async (req, res) => {
     try {
       const apiKey = process.env.GEMINI_API_KEY;
       const {
         prompt,
-        systemInstruction,
         history,
         enableSearch = true,
         thinkingMode = "default",
@@ -259,8 +321,8 @@ async function startServer() {
       }
 
       // Check if API key is present; if not configured, use local clinical synthesis immediately
-      if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
-        const synthesizedText = generateClinicalFallback(prompt, systemInstruction, images, files, thinkingMode);
+      if (!isValidGeminiApiKey(apiKey)) {
+        const synthesizedText = generateClinicalFallback(prompt, images, files, thinkingMode);
         return res.json({
           text: synthesizedText,
           groundingChunks: [],
@@ -328,21 +390,9 @@ async function startServer() {
         contents = { parts: currentParts };
       }
 
-      // Configure tools, thinking, and systemInstruction
+      // Configure tools, thinking, and server-enforced systemInstruction
       const config: any = {};
-      
-      // Default system instruction: Direct, clear, conversational formatting without robotic boilerplate
-      const baseSystemInstruction = systemInstruction || 
-        `You are Sovra AI, an intelligent, authoritative, and friendly academic research copilot and workspace learning partner.
-
-CRITICAL INSTRUCTIONS:
-1. LANGUAGE RULE (HIGHEST PRIORITY): If the user's prompt is in ENGLISH, you MUST respond in 100% fluent, natural ENGLISH. If the prompt is in KINYARWANDA, respond in KINYARWANDA. If in FRENCH, respond in FRENCH. Never switch language unless explicitly instructed.
-2. Begin immediately with the direct, clear, verified answer to the user's question on line 1 without conversational filler, intros, or repeating the question. Put key terms and comparisons in **bold**.
-3. Provide concise, high-value bullet points (e.g. • **Topic:** details or • **Point:** explanation).
-4. Conclude naturally with a concise actionable academic takeaway or key note marked with 👉.
-5. DO NOT generate robotic section titles like "### 📋 Direct Solution", "Core Analysis & Direct Findings", "Key Action Steps", "### 🎯 Critical Stress-Test & Continuation Challenge", "Continuation Angles", etc.
-6. Do NOT duplicate answers or repeat sentences.`;
-      config.systemInstruction = baseSystemInstruction;
+      config.systemInstruction = SOVRA_SYSTEM_INSTRUCTION;
 
       // Online Search Grounding
       if (enableSearch !== false) {
@@ -375,6 +425,7 @@ CRITICAL INSTRUCTIONS:
           }
         } catch (err: any) {
           lastError = err;
+          console.error(`Gemini generateContent failed for model ${modelName}:`, err?.message || err);
         }
       }
 
@@ -392,8 +443,12 @@ CRITICAL INSTRUCTIONS:
         });
       }
 
+      if (lastError) {
+        console.error("All Gemini candidate models failed for /api/gemini/generate:", lastError?.message || lastError);
+      }
+
       // If all candidate models hit rate limits or 429 quota, seamlessly serve local clinical synthesis
-      const fallbackResponse = generateClinicalFallback(prompt, systemInstruction, images, files, thinkingMode);
+      const fallbackResponse = generateClinicalFallback(prompt, images, files, thinkingMode);
       return res.json({
         text: fallbackResponse,
         groundingChunks: [],
@@ -403,9 +458,9 @@ CRITICAL INSTRUCTIONS:
       });
 
     } catch (error: any) {
+      console.error("Unexpected error in /api/gemini/generate:", error?.message || error);
       const fallbackResponse = generateClinicalFallback(
         req.body?.prompt || "",
-        req.body?.systemInstruction,
         req.body?.images,
         req.body?.files,
         req.body?.thinkingMode
@@ -420,7 +475,7 @@ CRITICAL INSTRUCTIONS:
   });
 
   // Streaming Gemini API Route using Server-Sent Events (SSE)
-  app.post("/api/gemini/stream", async (req, res) => {
+  app.post("/api/gemini/stream", requireSupabaseAuth, async (req, res) => {
     // Set SSE headers
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -431,11 +486,11 @@ CRITICAL INSTRUCTIONS:
       res.write(`data: ${JSON.stringify(data)}\n\n`);
     };
 
-    const { prompt, history, systemInstruction, enableSearch, thinkingMode, images, files } = req.body;
+    const { prompt, history, enableSearch, thinkingMode, images, files } = req.body;
 
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      const fallback = generateClinicalFallback(prompt, systemInstruction, images, files, thinkingMode);
+    if (!isValidGeminiApiKey(apiKey)) {
+      const fallback = generateClinicalFallback(prompt, images, files, thinkingMode);
       const words = fallback.split(" ");
       for (let i = 0; i < words.length; i += 8) {
         const slice = words.slice(i, i + 8).join(" ") + (i + 8 < words.length ? " " : "");
@@ -506,17 +561,7 @@ CRITICAL INSTRUCTIONS:
       }
 
       const config: any = {};
-      const baseSystemInstruction = systemInstruction || 
-        `You are Sovra AI, an intelligent, authoritative, and friendly academic research copilot and workspace learning partner.
-
-CRITICAL INSTRUCTIONS:
-1. LANGUAGE RULE (HIGHEST PRIORITY): If the user's prompt is in ENGLISH, you MUST respond in 100% fluent, natural ENGLISH. If the prompt is in KINYARWANDA, respond in KINYARWANDA. If in FRENCH, respond in FRENCH. Never switch language unless explicitly instructed.
-2. Begin immediately with the direct, clear, verified answer to the user's question on line 1 without conversational filler, intros, or repeating the question. Put key terms and comparisons in **bold**.
-3. Provide concise, high-value bullet points (e.g. • **Topic:** details or • **Point:** explanation).
-4. Conclude naturally with a concise actionable academic takeaway or key note marked with 👉.
-5. DO NOT generate robotic section titles like "### 📋 Direct Solution", "Core Analysis & Direct Findings", "Key Action Steps", "### 🎯 Critical Stress-Test & Continuation Challenge", "Continuation Angles", etc.
-6. Do NOT duplicate answers or repeat sentences.`;
-      config.systemInstruction = baseSystemInstruction;
+      config.systemInstruction = SOVRA_SYSTEM_INSTRUCTION;
 
       if (enableSearch !== false) {
         config.tools = [{ googleSearch: {} }];
@@ -568,13 +613,13 @@ CRITICAL INSTRUCTIONS:
             streamedSuccessfully = true;
             break;
           }
-        } catch (streamErr) {
-          // Continue to next candidate model
+        } catch (streamErr: any) {
+          console.error(`Gemini stream failed for model ${modelName}:`, streamErr?.message || streamErr);
         }
       }
 
       if (!streamedSuccessfully) {
-        const fallback = generateClinicalFallback(prompt, systemInstruction, images, files, thinkingMode);
+        const fallback = generateClinicalFallback(prompt, images, files, thinkingMode);
         const words = fallback.split(" ");
         for (let i = 0; i < words.length; i += 8) {
           const slice = words.slice(i, i + 8).join(" ") + (i + 8 < words.length ? " " : "");
@@ -591,9 +636,9 @@ CRITICAL INSTRUCTIONS:
 
       res.end();
     } catch (err: any) {
+      console.error("Unexpected error in /api/gemini/stream:", err?.message || err);
       const fallback = generateClinicalFallback(
         req.body?.prompt || "",
-        req.body?.systemInstruction,
         req.body?.images,
         req.body?.files,
         req.body?.thinkingMode
@@ -619,7 +664,7 @@ CRITICAL INSTRUCTIONS:
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    app.get("*", (req, res) => {
+    app.get("/{*splat}", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

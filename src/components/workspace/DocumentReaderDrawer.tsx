@@ -16,22 +16,60 @@ export const DocumentReaderDrawer: React.FC = () => {
     requestConfirmation,
   } = useWorkspace();
   const drawerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [updating, setUpdating] = useState(false);
 
   const canVerify =
     currentUser?.role === "Lecturer" || currentUser?.role === "Admin";
+  const isOpen = Boolean(selectedDoc);
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    closeButtonRef.current?.focus();
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSelectedDoc(null);
+        return;
+      }
+
+      if (e.key === "Tab" && drawerRef.current) {
+        if (document.activeElement?.closest('[role="alertdialog"]')) return;
+
+        const focusables = Array.from(
+          drawerRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !drawerRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !drawerRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
-    if (selectedDoc) {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [selectedDoc, setSelectedDoc]);
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, [isOpen, setSelectedDoc]);
 
   if (!selectedDoc) return null;
 
@@ -104,6 +142,7 @@ export const DocumentReaderDrawer: React.FC = () => {
             </div>
 
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={() => setSelectedDoc(null)}
               aria-label="Close document drawer"

@@ -3,13 +3,51 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useWorkspace } from "./WorkspaceContext";
 
 export const ResourceVaultView: React.FC = () => {
   const { vaultResources, activeSchool, recordDownload, setIsPublishModalOpen, requestConfirmation } = useWorkspace();
   const [selectedFileType, setSelectedFileType] = useState<string>("All");
   const [downloadedId, setDownloadedId] = useState<string | null>(null);
+
+  const [compactTables, setCompactTables] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sovra-compact-tables") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const handleCustomChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      if (typeof detail === "boolean") {
+        setCompactTables(detail);
+      } else {
+        try {
+          setCompactTables(localStorage.getItem("sovra-compact-tables") === "true");
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "sovra-compact-tables") {
+        setCompactTables(e.newValue === "true");
+      }
+    };
+    window.addEventListener("sovra-compact-tables-changed", handleCustomChange);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("sovra-compact-tables-changed", handleCustomChange);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  const cardPadding = compactTables ? "p-3 space-y-2" : "p-4 space-y-3";
+  const thPadding = compactTables ? "py-2 px-3" : "py-3 px-4";
+  const tdPadding = compactTables ? "py-2 px-3" : "py-3.5 px-4";
 
   const fileTypes: Array<{ value: string; label: string }> = [
     { value: "All", label: "All" },
@@ -95,7 +133,7 @@ export const ResourceVaultView: React.FC = () => {
             {filteredVault.map((item) => (
               <div
                 key={item.id}
-                className="border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3"
+                className={`border border-[var(--border)] bg-[var(--bg)] ${cardPadding}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold tabular-nums text-[var(--ink)]">
@@ -136,47 +174,47 @@ export const ResourceVaultView: React.FC = () => {
             <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] font-semibold">
-                <th className="py-3 px-4">Course</th>
-                <th className="py-3 px-4">Title</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Format</th>
-                <th className="py-3 px-4">Size</th>
-                <th className="py-3 px-4">Uploaded By</th>
-                <th className="py-3 px-4">Published</th>
-                <th className="py-3 px-4">Downloads</th>
-                <th className="py-3 px-4 text-right">Access</th>
+                <th className={thPadding}>Course</th>
+                <th className={thPadding}>Title</th>
+                <th className={thPadding}>Category</th>
+                <th className={thPadding}>Format</th>
+                <th className={thPadding}>Size</th>
+                <th className={thPadding}>Uploaded By</th>
+                <th className={thPadding}>Published</th>
+                <th className={thPadding}>Downloads</th>
+                <th className={`${thPadding} text-right`}>Access</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
               {filteredVault.map((item) => (
                 <tr key={item.id} className="hover:bg-[var(--surface)] transition-colors">
-                  <td className="py-3.5 px-4 font-semibold text-[var(--ink)] tabular-nums whitespace-nowrap">
+                  <td className={`${tdPadding} font-semibold text-[var(--ink)] tabular-nums whitespace-nowrap`}>
                     {item.course_code}
                   </td>
-                  <td className="py-3.5 px-4 font-medium text-[var(--ink)]">
+                  <td className={`${tdPadding} font-medium text-[var(--ink)]`}>
                     {item.title}
                   </td>
-                  <td className="py-3.5 px-4 text-[var(--ink-muted)]">
+                  <td className={`${tdPadding} text-[var(--ink-muted)]`}>
                     {item.category}
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className={tdPadding}>
                     <span className="border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink)]">
                       {item.file_type}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 tabular-nums text-[var(--ink-muted)]">
+                  <td className={`${tdPadding} tabular-nums text-[var(--ink-muted)]`}>
                     {item.file_size}
                   </td>
-                  <td className="py-3.5 px-4 text-[var(--ink)]">
+                  <td className={`${tdPadding} text-[var(--ink)]`}>
                     {item.uploaded_by}
                   </td>
-                  <td className="py-3.5 px-4 tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
+                  <td className={`${tdPadding} tabular-nums text-[var(--ink-muted)] whitespace-nowrap`}>
                     {new Date(item.created_at).toLocaleDateString()}
                   </td>
-                  <td className="py-3.5 px-4 tabular-nums text-[var(--ink)] font-semibold">
+                  <td className={`${tdPadding} tabular-nums text-[var(--ink)] font-semibold`}>
                     {item.downloads_count}
                   </td>
-                  <td className="py-3.5 px-4 text-right">
+                  <td className={`${tdPadding} text-right`}>
                     <button
                       type="button"
                       onClick={() => handleDownload(item)}

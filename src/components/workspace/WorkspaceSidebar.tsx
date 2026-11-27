@@ -7,6 +7,7 @@ import React from "react";
 import { PanelLeftClose } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
 import { WorkspaceTab } from "./workspaceTypes";
+import { TenantSwitcher } from "./TenantSwitcher";
 
 interface WorkspaceSidebarProps {
   embeddedMobile?: boolean;
@@ -27,6 +28,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
     vaultResources,
     members,
     currentUser,
+    availableSchools,
     onNavigateToLanding,
     onSignOut,
     requestConfirmation,
@@ -97,6 +99,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             )}
           </div>
         )}
+
+        {availableSchools.length > 0 && <TenantSwitcher />}
 
         {/* Navigation List */}
         <nav aria-label="Campus Workspace Navigation" className="space-y-1">

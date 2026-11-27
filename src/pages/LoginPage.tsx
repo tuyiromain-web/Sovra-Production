@@ -64,7 +64,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         joinedAt: profile?.created_at,
       };
 
-      onAuthSuccess(userObj, profile?.school_id || null);
+      const urlSchoolId = new URLSearchParams(window.location.search).get("school");
+      onAuthSuccess(userObj, urlSchoolId || profile?.school_id || null);
     } catch (err: any) {
       let msg = err?.message || "Unable to sign in. Please verify your credentials.";
       if (msg.includes("Invalid login credentials")) {
@@ -93,7 +94,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: `${window.location.origin}/login${window.location.search}`,
       });
       if (error) throw error;
       setResetSent(true);
